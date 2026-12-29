@@ -1,18 +1,28 @@
-Notes
-Team: Diana Dauletzhan
-How to run my image
-The Docker image is published on GitHub Container Registry.
-To start the three nodes using the published image, run:
-IMAGE=ghcr.io/gdof-darin/cdc-lab2:3bb302ca0bc2e476c13df59a3b5e806091f23b02 docker compose up -d
-The three servers are available on ports 8001, 8002 and 8003.
-To check that they are running, use:
+# Lab 2 notes
+
+**Team:** Diana Dauletzhan
+
+## How to run the image
+
+From the repository checkout at the commit you want to run, use this after the GitHub Actions publish job for that commit succeeds:
+
+```sh
+image="ghcr.io/gdof-darin/cdc-lab2:$(git rev-parse HEAD)"
+docker pull "$image"
+IMAGE="$image" docker compose up -d
 curl http://localhost:8001/health
 curl http://localhost:8002/health
 curl http://localhost:8003/health
-To stop the servers, run:
-docker compose down
-One design decision and why
-I used a separate FIFO message queue and background worker for each peer. This allows messages to be delivered in order to each server and retried when a server is temporarily unavailable. It also prevents a network problem with one peer from blocking requests to the other peers.
-One bug I had, how I found it, and a link to the commit that fixed it
-During the first Docker test, the server containers stopped immediately. I checked the container logs and found a NameError because a shell command had accidentally been included in the Python file. I inspected the beginning and end of the file, removed the extra lines, and ran the complete test suite again. All 14 tests passed after the correction.
-Commit that fixed the issue: https://github.com/gdof-darin/cdc-lab2/commit/3bb302ca0bc2e476c13df59a3b5e806091f23b02 
+```
+
+You should see replies identifying `node-a`, `node-b`, and `node-c`. Use `docker compose down` to stop the nodes.
+
+## One design decision
+
+I used a separate first-in, first-out queue and background worker for each peer. Each worker sends messages to its peer in the order they were queued. If a peer is unreachable, its worker keeps trying while the other workers continue. The receiver remembers message IDs so a retry cannot add the same message twice while that node is running.
+
+## One bug and how I found it
+
+During a Docker test, the containers stopped at startup. The logs showed a Python `NameError`. A shell command had accidentally been pasted into `node.py`. I removed the extra lines and reran the test suite. All 14 tests passed locally.
+
+[Commit that fixed the startup bug](https://github.com/gdof-darin/cdc-lab2/commit/3bb302ca0bc2e476c13df59a3b5e806091f23b02)
